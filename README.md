@@ -5,7 +5,7 @@
 
 ## 플레이
 
-- 온라인: GitHub Pages 주소(저장소 Settings → Pages에서 확인)
+- 온라인: https://lee-ddoong.github.io/browser-3cushion/
 - 내려받아 실행: `index.html`을 받아 브라우저로 엽니다. 3D 라이브러리(Three.js)를 인터넷에서 불러오므로 인터넷 연결이 필요합니다.
 
 ## 조작
