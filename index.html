@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1인칭 쓰리쿠션 당구</title>
+<meta name="claude:search" content="1인칭 3D 쓰리쿠션 당구 게임. 대대·중대 당구대 주위를 WASD로 걸어 다니며 자리를 잡고, 마우스를 당겼다 미는 스트로크로 공을 칩니다. 당점, 큐 기울기, 스트로크 속도에 따라 회전, 스쿼트, 스로우, 마세가 물리적으로 계산됩니다. 혼자 연습, 2인 대전, AI 대전, 공 배치와 궤적 분석, 경로 예측을 지원하는 캐롬 빌리어드 시뮬레이터.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f3f1ea;--dim:#a9b0bb;--cloth:#1f5fb4;--lamp:#f2c94c;--bad:#ff6b5e;--panel:rgba(9,12,17,.86)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0d11;color:var(--ink);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif}
+canvas#c{display:block;width:100vw;height:100vh}
+.hud{position:fixed;pointer-events:none;font-size:14px;text-shadow:0 1px 3px #000}
+#score{top:14px;left:14px;display:grid;gap:6px}
+.pl{background:rgba(9,12,17,.6);padding:8px 12px;border-radius:10px;display:flex;gap:16px;align-items:center;border:2px solid transparent}
+.pl.on{border-color:var(--lamp);background:rgba(9,12,17,.78)}
+.pl b{display:block;font-size:22px;line-height:1.1;font-weight:900}
+.pl span{color:var(--dim);font-size:12px}
+.pl .nm{font-weight:700;font-size:14px;display:flex;align-items:center;gap:6px;min-width:96px}
+.dot{width:14px;height:14px;border-radius:50%;display:inline-block;box-shadow:inset -2px -2px 3px rgba(0,0,0,.35)}
+.clock{font-size:20px;font-weight:900;color:var(--lamp)}
+.clock.low{color:var(--bad)}
+#live{top:14px;right:14px;background:rgba(9,12,17,.6);padding:10px 14px;border-radius:10px;text-align:right;max-width:380px}
+#live .ok{color:var(--lamp);font-weight:700}
+#anal{top:50%;right:14px;transform:translateY(-50%);background:rgba(9,12,17,.7);padding:10px 14px;border-radius:10px;font-size:13px;line-height:1.6;max-width:300px;display:none}
+#anal h4{margin:0 0 4px;font-size:14px;color:var(--lamp)}
+#toast{top:84px;left:50%;transform:translateX(-50%);font-size:24px;font-weight:900;opacity:0;transition:opacity .3s;text-align:center;white-space:nowrap}
+#toast small{display:block;font-size:14px;font-weight:500;color:var(--dim);white-space:normal;max-width:80vw}
+#hint{bottom:14px;left:14px;background:rgba(9,12,17,.6);padding:8px 12px;border-radius:10px;color:var(--dim);font-size:13px;max-width:min(600px,60vw)}
+#hint kbd,.keys kbd,.note kbd{color:var(--ink);font:600 12px/1 system-ui;border:1px solid #556;border-radius:4px;padding:2px 5px;margin:0 2px}
+#tipbox{bottom:14px;right:14px;background:rgba(9,12,17,.6);padding:10px;border-radius:10px;display:flex;gap:12px;align-items:center}
+#tipbox canvas{width:120px;height:120px}
+#tipinfo{font-size:13px;line-height:1.6;min-width:170px;max-width:300px}
+#meter{height:8px;background:#222a35;border-radius:4px;overflow:hidden;margin-top:4px}
+#meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4fc3f7,var(--lamp),var(--bad))}
+#cross{top:50%;left:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.7)}
+#pcur{width:18px;height:18px;margin:-9px 0 0 -9px;border:2px solid var(--lamp);border-radius:50%;display:none}
+#menu{position:fixed;inset:0;display:flex;align-items:flex-start;padding:24px;background:linear-gradient(90deg,rgba(6,8,12,.94) 0,rgba(6,8,12,.78) 50%,rgba(6,8,12,.1) 85%);overflow:auto}
+#menu.hide{display:none}
+.panel{max-width:640px;width:100%}
+h1{font-size:44px;line-height:1.05;margin:0 0 10px;font-weight:900;letter-spacing:-.02em}
+h1 em{font-style:normal;color:var(--lamp)}
+h2{font-size:15px;color:var(--lamp);margin:18px 0 8px}
+h2 span{color:var(--dim);font-weight:400;font-size:13px}
+.lede{color:#d4d8de;margin:0 0 16px;max-width:56ch}
+#result{font-size:18px;font-weight:700;color:var(--lamp);margin:0 0 12px}
+button{font:700 15px "Noto Sans KR",sans-serif;border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;color:#111;background:var(--lamp)}
+button.sec{background:#263142;color:var(--ink)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #8ecbff;outline-offset:2px}
+select{font:15px "Noto Sans KR",sans-serif;background:#1b2330;color:var(--ink);border:1px solid #39465a;border-radius:8px;padding:8px;min-height:40px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 6px;align-items:center}
+.keys{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 18px;font-size:13.5px;color:#cfd4db}
+.keys h3{grid-column:1/-1;font-size:13px;margin:8px 0 0;color:var(--lamp)}
+details summary{cursor:pointer;color:var(--lamp);font-weight:700;margin:16px 0 6px;font-size:15px}
+.set{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;align-items:center;font-size:14px;background:rgba(255,255,255,.04);padding:12px 14px;border-radius:10px}
+.set input[type=range]{width:100%}
+.set input[type=checkbox]{width:20px;height:20px}
+.note{font-size:13px;color:var(--dim);margin-top:10px}
+#rec{font-size:14px;color:#d4d8de}
+@media(max-width:700px){.keys{grid-template-columns:minmax(0,1fr)}h1{font-size:34px}#menu{background:rgba(6,8,12,.92)}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="score" class="hud"></div>
+<div id="live" class="hud"></div>
+<div id="anal" class="hud"></div>
+<div id="toast" class="hud"></div>
+<div id="hint" class="hud"></div>
+<div id="cross" class="hud"></div>
+<div id="pcur" class="hud"></div>
+<div id="tipbox" class="hud"><canvas id="tipc" width="240" height="240"></canvas><div id="tipinfo"></div></div>
+
+<div id="menu">
+  <div class="panel">
+    <h1>쓰리쿠션 <em>1인칭</em> 당구</h1>
+    <p class="lede">당구대 주위를 걸어 다니며 자리를 잡고, 마우스를 몸쪽으로 당겼다가 밀어서 칩니다. 당점, 큐 기울기, 미는 속도와 스트로크의 가감속이 그대로 공의 회전과 궤적이 됩니다.</p>
+    <p id="result"></p>
+    <div class="row">
+      <button id="play">시작하기</button>
+      <button id="b-new" class="sec">새 게임</button>
+      <button id="b-replay" class="sec">리플레이</button>
+      <button id="b-undo" class="sec">샷 되돌리기</button>
+    </div>
+
+    <h2>게임 설정 <span>· 새 게임을 누르면 적용</span></h2>
+    <div class="set">
+      <label for="g-mode">모드</label><select id="g-mode"><option value="practice">혼자 연습</option><option value="pvp">2인 대전 (번갈아 치기)</option><option value="ai">AI 대전</option></select>
+      <label for="g-ai">AI 실력</label><select id="g-ai"><option value="1">쉬움</option><option value="2" selected>보통</option><option value="3">어려움</option></select>
+      <label for="g-target">목표 점수</label><select id="g-target"><option value="0">없음</option><option value="10">10점</option><option value="15">15점</option><option value="20">20점</option><option value="25">25점</option><option value="30">30점</option><option value="40">40점</option></select>
+      <label for="g-clock">샷 제한 시간</label><select id="g-clock"><option value="0">없음</option><option value="40">40초</option><option value="60">60초</option></select>
+      <label for="g-table">당구대</label><select id="g-table"><option value="large">대대 (284×142cm)</option><option value="mid">중대 (254×127cm)</option></select>
+    </div>
+
+    <h2>연습 배치 <span>· 혼자 연습 모드에서 사용</span></h2>
+    <div class="row">
+      <select id="preset" aria-label="연습 배치"></select><button id="b-preset" class="sec">배치하기</button>
+    </div>
+    <div class="row">
+      <select id="slot" aria-label="저장 칸"><option value="1">저장 칸 1</option><option value="2">저장 칸 2</option><option value="3">저장 칸 3</option></select>
+      <button id="b-save" class="sec">현재 배치 저장</button><button id="b-load" class="sec">불러오기</button>
+    </div>
+    <p class="note" style="margin-top:4px">게임 중 <kbd>B</kbd>를 누르면 위에서 보며 공을 마우스로 끌어 옮길 수 있습니다.</p>
+
+    <h2>보조 기능</h2>
+    <div class="set">
+      <label for="opt-guide">첫 충돌 예상선</label><input type="checkbox" id="opt-guide" checked>
+      <label for="opt-sys">3쿠션 경로 예측 (다이아몬드 눈금)</label><input type="checkbox" id="opt-sys">
+      <label for="opt-trail">샷 후 궤적·분석</label><input type="checkbox" id="opt-trail" checked>
+      <label for="opt-hands">손과 브릿지 표시</label><input type="checkbox" id="opt-hands" checked>
+      <label for="opt-sound">사운드</label><input type="checkbox" id="opt-sound" checked>
+      <label for="opt-ms">마우스 감도</label><input type="range" id="opt-ms" min="0.3" max="3" step="0.1" value="1">
+      <label for="opt-sg">스트로크 감도</label><input type="range" id="opt-sg" min="0.4" max="2.5" step="0.05" value="1">
+    </div>
+
+    <h2>내 기록</h2>
+    <div id="rec"></div>
+
+    <details>
+      <summary>조작법</summary>
+      <div class="keys">
+        <h3>걷기</h3>
+        <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · 마우스 시선</div>
+        <div><kbd>C</kbd> 숙이기 · <kbd>Space</kbd> 수구 앞에서 자세 잡기</div>
+        <h3>자세 (조준)</h3>
+        <div>마우스 좌우 조준 · <kbd>Shift</kbd> 미세 조준</div>
+        <div>오른쪽 버튼 드래그 또는 방향키: 당점</div>
+        <div>휠: 큐 기울기 (찍어치기·마세)</div>
+        <div><kbd>Q</kbd>/<kbd>E</kbd> 눈높이 · <kbd>X</kbd> 당점 중앙 · <kbd>Space</kbd> 일어서기</div>
+        <div><kbd>[</kbd>/<kbd>]</kbd> 경로 예측에 쓸 속도</div>
+        <h3>스트로크</h3>
+        <div style="grid-column:1/-1">왼쪽 버튼을 누른 채 마우스를 몸쪽으로 당겼다가 앞으로 밉니다. 큐 끝이 공에 닿는 순간의 속도가 힘입니다. 닿기 전에 버튼을 떼면 취소됩니다. 닿는 순간 감속 중이면 끊어치기, 가속 중이면 밀어주는 스트로크로 판정합니다.</div>
+        <h3>기타</h3>
+        <div><kbd>T</kbd> 탑뷰 · <kbd>G</kbd> 예상선 · <kbd>N</kbd> 경로 예측</div>
+        <div><kbd>K</kbd> 궤적 · <kbd>P</kbd> 리플레이 · <kbd>U</kbd> 되돌리기(연습)</div>
+        <div><kbd>B</kbd> 공 배치(연습) · <kbd>Esc</kbd> 메뉴</div>
+      </div>
+    </details>
+    <p class="note" id="note">마우스와 키보드가 필요합니다. 화면을 클릭하면 마우스가 고정되고, Esc로 풀립니다.</p>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+{
+const V3=THREE.Vector3, D2R=Math.PI/180, Y=new V3(0,1,0);
+const $=id=>document.getElementById(id);
+
+// ---------- 물리 상수 (SI 단위) ----------
+const R=0.03075, MB=0.21, I=0.4*MB*R*R, G=9.81;
+const TABLES={large:{HX:1.42,HZ:0.71,name:'대대'},mid:{HX:1.27,HZ:0.635,name:'중대'}};
+let tableKey='large', HX=1.42, HZ=0.71;
+const MU_S=0.2, MU_R=0.0125, MU_SP=0.0065;
+const E_BALL=0.94, MU_C=0.2;
+const CUSH_H=0.037, SIN_A=(CUSH_H-R)/R, COS_A=Math.sqrt(1-SIN_A*SIN_A);
+const MISCUE=0.6, SQUIRT=0.035, DT=1/3000, DT_AI=1/1500;
+const CW=0.05, RW=0.14, RAIL_TOP=0.048;
+const RAIL_NAME=['오른쪽','왼쪽','아래','위'];
+
+// ---------- 렌더러 / 씬 ----------
+const canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0c0e12); scene.fog=new THREE.Fog(0x0c0e12,7,16);
+const camera=new THREE.PerspectiveCamera(62,1,0.01,40);
+
+function ctex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...rep);}t.anisotropy=8;return t;}
+const clothTex=ctex(256,256,(g,w,h)=>{g.fillStyle='#1d5cb0';g.fillRect(0,0,w,h);for(let i=0;i<9000;i++){g.fillStyle=`rgba(${Math.random()<.5?'255,255,255':'0,0,30'},${Math.random()*.05})`;g.fillRect(Math.random()*w,Math.random()*h,1,1);}},[10,5]);
+const woodTex=ctex(512,512,(g,w,h)=>{for(let y=0;y<h;y+=32){const l=40+Math.random()*14;g.fillStyle=`hsl(26,38%,${l*.5}%)`;g.fillRect(0,y,w,32);for(let i=0;i<40;i++){g.strokeStyle=`rgba(0,0,0,${Math.random()*.15})`;g.beginPath();const yy=y+Math.random()*32;g.moveTo(0,yy);g.bezierCurveTo(w*.3,yy+4,w*.6,yy-4,w,yy);g.stroke();}g.fillStyle='rgba(0,0,0,.4)';g.fillRect(0,y,w,1.5);const o=Math.random()*w;g.fillRect(o,y,1.5,32);}},[3,3]);
+const railTex=ctex(512,64,(g,w,h)=>{g.fillStyle='#4a2214';g.fillRect(0,0,w,h);for(let i=0;i<60;i++){g.strokeStyle=`rgba(${Math.random()<.5?'0,0,0':'140,70,40'},${Math.random()*.25})`;g.beginPath();const y=Math.random()*h;g.moveTo(0,y);g.bezierCurveTo(w*.3,y+3,w*.7,y-3,w,y+1);g.stroke();}},[4,1]);
+
+scene.add(new THREE.HemisphereLight(0x9aa4b4,0x1a1410,0.55));
+const key=new THREE.DirectionalLight(0xfff2dc,1.7);
+key.position.set(0.2,4,0.15);key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,{left:-1.9,right:1.9,top:1.2,bottom:-1.2,near:1,far:6});key.shadow.bias=-0.0002;key.shadow.normalBias=0.002;key.shadow.radius=4;
+scene.add(key);
+for(const x of [-0.95,0,0.95]){const p=new THREE.PointLight(0xffe9c8,1.4,0,2);p.position.set(x,1.02,0);scene.add(p);}
+
+// 방
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(12,10),new THREE.MeshStandardMaterial({map:woodTex,roughness:.7}));
+floor.rotation.x=-Math.PI/2;floor.position.y=-0.8;floor.receiveShadow=true;scene.add(floor);
+const wallMat=new THREE.MeshStandardMaterial({color:0x2b3a38,roughness:.95});
+for(const [x,z,ry,w] of [[0,-5,0,12],[0,5,Math.PI,12],[-6,0,Math.PI/2,10],[6,0,-Math.PI/2,10]]){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,3.2),wallMat);m.position.set(x,0.8,z);m.rotation.y=ry;scene.add(m);}
+const ceil=new THREE.Mesh(new THREE.PlaneGeometry(12,10),new THREE.MeshStandardMaterial({color:0x111214}));ceil.rotation.x=Math.PI/2;ceil.position.y=2.4;scene.add(ceil);
+const lamp=new THREE.Mesh(new THREE.BoxGeometry(2.5,0.1,0.55),new THREE.MeshStandardMaterial({color:0x123326,roughness:.5,metalness:.3}));lamp.position.set(0,1.16,0);scene.add(lamp);
+const glow=new THREE.Mesh(new THREE.PlaneGeometry(2.4,0.45),new THREE.MeshBasicMaterial({color:0xf3e8cc}));glow.rotation.x=Math.PI/2;glow.position.set(0,1.105,0);scene.add(glow);
+
+// ---------- 당구대 (규격 변경 시 다시 만듦) ----------
+const clothMat=new THREE.MeshStandardMaterial({map:clothTex,roughness:.92});
+const cushMat=new THREE.MeshStandardMaterial({color:0x1a52a0,roughness:.9});
+const railMat=new THREE.MeshStandardMaterial({map:railTex,roughness:.45,metalness:.05});
+const bodyMat=new THREE.MeshStandardMaterial({color:0x2a140c,roughness:.6});
+const diaMat=new THREE.MeshStandardMaterial({color:0xf4efe2,roughness:.3});
+const diaGeo=new THREE.CylinderGeometry(0.007,0.007,0.002,16);
+const spotMat=new THREE.MeshBasicMaterial({color:0x0e2c5a});
+let tableG=null, OX=0, OZ=0;
+function buildTable(k){
+  tableKey=k; HX=TABLES[k].HX; HZ=TABLES[k].HZ; OX=HX+CW; OZ=HZ+CW;
+  if(tableG){scene.remove(tableG);tableG.traverse(o=>{if(o.geometry&&o.geometry!==diaGeo)o.geometry.dispose();});}
+  tableG=new THREE.Group();scene.add(tableG);
+  const box=(w,h,d,mat,x,y,z,sh)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.receiveShadow=true;if(sh)m.castShadow=true;tableG.add(m);};
+  box(2*HX+0.02,0.02,2*HZ+0.02,clothMat,0,-0.01,0);
+  box(2*OX,0.042,CW,cushMat,0,0.021,HZ+CW/2);box(2*OX,0.042,CW,cushMat,0,0.021,-HZ-CW/2);
+  box(CW,0.042,2*HZ,cushMat,HX+CW/2,0.021,0);box(CW,0.042,2*HZ,cushMat,-HX-CW/2,0.021,0);
+  const rh=RAIL_TOP+0.12;
+  box(2*(OX+RW),rh,RW,railMat,0,RAIL_TOP-rh/2,OZ+RW/2,1);box(2*(OX+RW),rh,RW,railMat,0,RAIL_TOP-rh/2,-OZ-RW/2,1);
+  box(RW,rh,2*OZ,railMat,OX+RW/2,RAIL_TOP-rh/2,0,1);box(RW,rh,2*OZ,railMat,-OX-RW/2,RAIL_TOP-rh/2,0,1);
+  box(2*(OX+RW)-0.1,0.2,2*(OZ+RW)-0.1,bodyMat,0,-0.22,0,1);
+  for(const sx of[-1,1])for(const sz of[-1,1])box(0.16,0.5,0.16,bodyMat,sx*(OX-0.05),-0.55,sz*(OZ-0.05),1);
+  const dia=(x,z)=>{const m=new THREE.Mesh(diaGeo,diaMat);m.position.set(x,RAIL_TOP+0.001,z);tableG.add(m);};
+  for(let i=1;i<8;i++){const x=-HX+i*HX/4;dia(x,OZ+RW*.45);dia(x,-OZ-RW*.45);}
+  for(let i=1;i<4;i++){const z=-HZ+i*HZ/2;dia(OX+RW*.45,z);dia(-OX-RW*.45,z);}
+  for(const x of[-HX/2,0,HX/2]){const m=new THREE.Mesh(new THREE.CircleGeometry(0.004,12),spotMat);m.rotation.x=-Math.PI/2;m.position.set(x,0.0005,0);tableG.add(m);}
+}
+buildTable('large');
+
+// ---------- 공 ----------
+const DEF=[{id:'w',name:'흰 공',col:'#f6f3ea',dot:'#c21f2a'},{id:'y',name:'노란 공',col:'#f4c21e',dot:'#c21f2a'},{id:'r',name:'빨간 공',col:'#c8202a',dot:'#f6f3ea'}];
+const ballGeo=new THREE.SphereGeometry(R,48,32);
+const balls=DEF.map((d,i)=>{
+  const map=ctex(256,128,(g,w,h)=>{g.fillStyle=d.col;g.fillRect(0,0,w,h);g.fillStyle=d.dot;for(const u of[0,64,128,192,256]){g.beginPath();g.ellipse(u,64,7,7,0,0,7);g.fill();}g.fillRect(0,0,w,6);g.fillRect(0,h-6,w,6);});
+  const mesh=new THREE.Mesh(ballGeo,new THREE.MeshPhysicalMaterial({map,roughness:.18,clearcoat:1,clearcoatRoughness:.06}));
+  mesh.castShadow=true;scene.add(mesh);
+  return {i,id:d.id,name:d.name,col:d.col,p:new V3(),v:new V3(),w:new V3(),mesh};
+});
+const BCOL=['#ffffff','#f4c21e','#ff4a4a'];
+// 실제 세계와 (AI·예측용) 가상 세계를 같은 물리 코드로 돌린다
+const RWLD={balls,cb:balls[0],shot:null,live:true,t:0};
+let W=RWLD;
+function setBreak(){
+  balls[0].p.set(-HX/2,R,0.1524);balls[1].p.set(-HX/2,R,0);balls[2].p.set(HX/2,R,0);
+  for(const b of balls){b.v.set(0,0,0);b.w.set(0,0,0);b.mesh.quaternion.random();}
+  syncMeshes();
+}
+function syncMeshes(){for(const b of balls)b.mesh.position.copy(b.p);}
+
+// ---------- 큐와 손 ----------
+const cue=new THREE.Group();
+for(const [z0,len,col,r0,r1] of [[0,0.012,0x2d63c4,0.0062,0.0062],[0.012,0.022,0xf2efe6,0.0062,0.0064],[0.034,0.70,0xe4cf9e,0.0064,0.0098],[0.734,0.30,0x6b3a1e,0.0098,0.0125],[1.034,0.36,0x1d1512,0.0125,0.0145],[1.394,0.026,0x0b0b0b,0.0145,0.0145]]){const g=new THREE.CylinderGeometry(r0,r1,len,20);g.rotateX(-Math.PI/2);g.translate(0,0,-(z0+len/2));const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:col,roughness:.35}));m.castShadow=true;cue.add(m);}
+cue.visible=false;scene.add(cue);
+const skin=new THREE.MeshStandardMaterial({color:0xd29b7c,roughness:.75});
+const sleeve=new THREE.MeshStandardMaterial({color:0x22262e,roughness:.9});
+const bridge=new THREE.Group();
+{ // 손바닥을 천에 대고 엄지를 세워 V자를 만든 브릿지
+  const s=(rx,ry,rz,x,y,z,m)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),m||skin);o.scale.set(rx,ry,rz);o.position.set(x,y,z);o.castShadow=true;bridge.add(o);};
+  s(0.042,0.016,0.05,0,0.012,-0.035);
+  for(let i=0;i<4;i++)s(0.009,0.008,0.03,-0.03+i*0.02,0.007,0.02+(i===1||i===2?0.012:0));
+  s(0.009,0.016,0.009,-0.012,0.03,0.0);
+  s(0.012,0.012,0.012,0.01,0.026,0.002);
+  s(0.036,0.03,0.09,0,0.03,-0.12,sleeve);
+}
+bridge.visible=false;scene.add(bridge);
+const grip=new THREE.Group();
+{const a=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),skin);a.scale.set(0.03,0.045,0.045);a.position.y=-0.012;grip.add(a);const b=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.04,0.25,12),sleeve);b.position.y=0.13;grip.add(b);}
+grip.visible=false;scene.add(grip);
+
+// ---------- 보조선·궤적 ----------
+const lineMat=new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.55});
+const gLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(),new V3()]),lineMat);
+const oLine=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new V3(),new V3()]),new THREE.LineBasicMaterial({color:0xf2c94c,transparent:true,opacity:.7}));
+const ghost=new THREE.Mesh(new THREE.SphereGeometry(R,24,16),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.18,depthWrite:false}));
+scene.add(gLine,oLine,ghost);
+const trailG=new THREE.Group(), sysG=new THREE.Group(), fxG=new THREE.Group();
+scene.add(trailG,sysG,fxG);
+function clearG(g){for(const o of [...g.children]){g.remove(o);o.geometry?.dispose();if(o.material){o.material.map?.dispose();o.material.dispose();}}}
+function textSprite(t,col){const c=document.createElement('canvas');c.width=256;c.height=64;const g=c.getContext('2d');g.font='700 32px "Noto Sans KR",sans-serif';const w=Math.min(250,g.measureText(t).width+22);g.fillStyle='rgba(8,10,14,.75)';g.fillRect((256-w)/2,8,w,48);g.fillStyle=col;g.textAlign='center';g.textBaseline='middle';g.fillText(t,128,33);const tx=new THREE.CanvasTexture(c);tx.colorSpace=THREE.SRGBColorSpace;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthTest:false,transparent:true}));s.scale.set(0.24,0.06,1);s.renderOrder=10;return s;}
+function polyline(pts,col,op,dashed){const g=new THREE.BufferGeometry().setFromPoints(pts);const m=dashed?new THREE.LineDashedMaterial({color:col,dashSize:0.03,gapSize:0.02,transparent:true,opacity:op}):new THREE.LineBasicMaterial({color:col,transparent:true,opacity:op});const l=new THREE.Line(g,m);if(dashed)l.computeLineDistances();return l;}
+function marker(g,x,z,col,label){const m=new THREE.Mesh(new THREE.RingGeometry(0.012,0.018,24),new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide,depthTest:false,transparent:true}));m.rotation.x=-Math.PI/2;m.position.set(x,0.003,z);m.renderOrder=9;g.add(m);if(label){const s=textSprite(label,typeof col==='number'?'#'+col.toString(16).padStart(6,'0'):col);s.position.set(x,0.07,z);g.add(s);}}
+function diamondOf(rail,x,z){return rail>=2?(x+HX)/(2*HX)*8:(z+HZ)/(2*HZ)*4;}
+function railLabel(rail,x,z){return `${RAIL_NAME[rail]} ${diamondOf(rail,x,z).toFixed(1)}`;}
+
+// ---------- 사운드 ----------
+let ac=null,nbuf=null,rollG=null;
+function audioInit(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume().catch(()=>{});if(!nbuf){nbuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=nbuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  const src=ac.createBufferSource();src.buffer=nbuf;src.loop=true;const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=230;rollG=ac.createGain();rollG.gain.value=0;src.connect(f);f.connect(rollG);rollG.connect(ac.destination);src.start();}}catch(e){}}
+const lastSnd={};
+function tone(freq,vol,dur,type,delay){const t=ac.currentTime+(delay||0),o=ac.createOscillator(),g=ac.createGain();o.type=type||'sine';o.frequency.value=freq;g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(0.0002,vol),t+0.005);g.gain.exponentialRampToValueAtTime(0.0001,t+dur);o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+dur+0.02);}
+function snd(kind,s){
+  if(!opts.sound||!ac||ac.state!=='running')return;
+  const now=ac.currentTime; if(lastSnd[kind]&&now-lastSnd[kind]<0.012)return; lastSnd[kind]=now;
+  if(kind==='score'){tone(880,0.25,0.5);tone(1320,0.2,0.7,'sine',0.12);return;}
+  if(kind==='beep'){tone(1000,0.12,0.12,'square');return;}
+  const vol=Math.min(1,Math.max(0.02,s)), out=ac.createGain(); out.connect(ac.destination);
+  const env=(g,a,d)=>{g.gain.setValueAtTime(0.0001,now);g.gain.exponentialRampToValueAtTime(Math.max(0.0002,a),now+0.002);g.gain.exponentialRampToValueAtTime(0.0001,now+d);};
+  const n=ac.createBufferSource();n.buffer=nbuf;const f=ac.createBiquadFilter();n.connect(f);f.connect(out);
+  if(kind==='ball'){f.type='bandpass';f.frequency.value=3800;f.Q.value=2;env(out,0.9*vol,0.06);tone(2900,0.25*vol,0.05);}
+  else if(kind==='cush'){f.type='lowpass';f.frequency.value=380;env(out,0.9*vol,0.12);}
+  else if(kind==='cue'){f.type='bandpass';f.frequency.value=1500;f.Q.value=1.2;env(out,0.8*vol,0.05);tone(900,0.3*vol,0.04,'triangle');}
+  n.start(now,Math.random()*0.5);n.stop(now+0.2);
+}
+
+// ---------- 물리 ----------
+const tq=new THREE.Quaternion(), tv=new V3(), tv2=new V3(), tv3=new V3();
+function isMoving(b){return b.v.lengthSq()>0||Math.abs(b.w.x)+Math.abs(b.w.y)+Math.abs(b.w.z)>0;}
+function isRolling(b){return b.v.lengthSq()>0||Math.hypot(b.v.x+R*b.w.z,b.v.z-R*b.w.x)>2e-4;}
+function motion(b,dt){
+  const v=b.v,w=b.w;
+  const ux=v.x+R*w.z, uz=v.z-R*w.x, us=Math.hypot(ux,uz);
+  if(us>2e-4){ // 미끄러짐: 천과의 마찰이 미끄럼을 줄이며 회전을 구름으로 바꿈
+    const dec=MU_S*G, du=3.5*dec*dt, k=us>du?1:us/du;
+    const fx=-ux/us*dec*k*dt, fz=-uz/us*dec*k*dt;
+    v.x+=fx;v.z+=fz; w.x+=-R*MB*fz/I; w.z+=R*MB*fx/I;
+  }else{ // 구름
+    const sp=Math.hypot(v.x,v.z);
+    if(sp>0){const ns=sp-MU_R*G*dt; if(ns<0.004){v.x=v.z=0;}else{v.x*=ns/sp;v.z*=ns/sp;}}
+    w.x=v.z/R; w.z=-v.x/R;
+  }
+  if(w.y!==0){const d=5*MU_SP*G/(2*R)*dt; w.y=Math.abs(w.y)<=d?0:w.y-Math.sign(w.y)*d;}
+  b.p.x+=v.x*dt; b.p.z+=v.z*dt;
+  if(W.live){const wl=w.length(); if(wl>1e-7){tq.setFromAxisAngle(tv.copy(w).multiplyScalar(1/wl),wl*dt);b.mesh.quaternion.premultiply(tq);}}
+}
+function cushion(b,nx,nz,rail){
+  const v=b.v,w=b.w, vn=v.x*nx+v.z*nz; if(vn<=0)return;
+  const e=Math.min(0.93,Math.max(0.62,0.93-0.045*vn));
+  const Jn=(1+e)*MB*vn;
+  v.x-=Jn/MB*nx; v.z-=Jn/MB*nz;
+  // 쿠션 접점(공 중심보다 약간 위)에서의 미끄럼 → 마찰 충격량
+  const rc=tv.set(nx*R*COS_A,R*SIN_A,nz*R*COS_A);
+  const u=tv3.crossVectors(w,rc).add(tv2.set(v.x,0,v.z));
+  const nc=new V3().copy(rc).multiplyScalar(1/R); u.addScaledVector(nc,-u.dot(nc));
+  const ul=u.length();
+  if(ul>1e-6){const Jf=Math.min(MU_C*Jn,ul*2*MB/7);const J=u.multiplyScalar(-Jf/ul);
+    v.x+=J.x/MB; v.z+=J.z/MB; w.add(new V3().crossVectors(rc,J).multiplyScalar(1/I));}
+  if(b===W.cb)shotEvent('cush',rail,b.p);
+  if(W.live)snd('cush',vn/4);
+}
+function collide(a,b){
+  const dx=b.p.x-a.p.x, dz=b.p.z-a.p.z, d2=dx*dx+dz*dz;
+  if(d2>=4*R*R||d2===0)return;
+  const d=Math.sqrt(d2), nx=dx/d, nz=dz/d, ov=2*R-d;
+  a.p.x-=nx*ov/2;a.p.z-=nz*ov/2;b.p.x+=nx*ov/2;b.p.z+=nz*ov/2;
+  const vr=(a.v.x-b.v.x)*nx+(a.v.z-b.v.z)*nz; if(vr<=0)return;
+  const Jn=(1+E_BALL)/2*MB*vr;
+  const n=new V3(nx,0,nz), ra=n.clone().multiplyScalar(R), rb=n.clone().multiplyScalar(-R);
+  const u=new V3().crossVectors(a.w,ra).add(a.v).sub(new V3().crossVectors(b.w,rb).add(b.v));
+  u.addScaledVector(n,-u.dot(n));
+  const ul=u.length();
+  a.v.addScaledVector(n,-Jn/MB); b.v.addScaledVector(n,Jn/MB);
+  if(ul>1e-6){ // 공끼리 마찰 → 스로우와 회전 전이
+    const mu=0.01+0.108*Math.exp(-1.088*ul), Jt=Math.min(mu*Jn,ul*MB/7);
+    const t=u.multiplyScalar(1/ul);
+    a.v.addScaledVector(t,-Jt/MB); b.v.addScaledVector(t,Jt/MB);
+    a.w.add(new V3().crossVectors(ra,t).multiplyScalar(-Jt/I)); b.w.add(new V3().crossVectors(rb,t).multiplyScalar(Jt/I));
+  }
+  a.v.y=0;b.v.y=0;
+  if(a===W.cb)shotEvent('ball',b.id,a.p); else if(b===W.cb)shotEvent('ball',a.id,b.p);
+  if(W.live)snd('ball',vr/3);
+}
+function step(dt){
+  const bs=W.balls;
+  for(const b of bs)if(isMoving(b))motion(b,dt);
+  for(let i=0;i<3;i++)for(let j=i+1;j<3;j++)collide(bs[i],bs[j]);
+  for(const b of bs){
+    if(b.p.x>HX-R){b.p.x=HX-R;cushion(b,1,0,0);} else if(b.p.x<-HX+R){b.p.x=-HX+R;cushion(b,-1,0,1);}
+    if(b.p.z>HZ-R){b.p.z=HZ-R;cushion(b,0,1,2);} else if(b.p.z<-HZ+R){b.p.z=-HZ+R;cushion(b,0,-1,3);}
+  }
+  W.t+=dt;
+  const s=W.shot; // AI 평가용: 3쿠션 이후 남은 공과의 최소 거리
+  if(s&&!W.live&&s.nhit===1&&s.cush>=3){const o=bs.find(b=>b!==W.cb&&!s.hit[b.id]);const dd=Math.hypot(o.p.x-W.cb.p.x,o.p.z-W.cb.p.z)-2*R;if(dd<s.minD)s.minD=dd;}
+}
+
+// 큐 타격: 큐 방향 d, 접점 r 에서 강체 충격량
+function aimFrame(yaw,elev){
+  const h=new V3(-Math.sin(yaw),0,-Math.cos(yaw)), right=new V3(-h.z,0,h.x), th=elev*D2R;
+  const d=h.clone().multiplyScalar(Math.cos(th)).addScaledVector(Y,-Math.sin(th));
+  const up=new V3().crossVectors(right,d);
+  return {h,right,d,up};
+}
+function contactPoint(f,a,b){
+  const o=f.right.clone().multiplyScalar(a*R).addScaledVector(f.up,b*R);
+  return o.addScaledVector(f.d,-Math.sqrt(Math.max(0,R*R-o.lengthSq())));
+}
+function strike(world,V,a,b,elev,yaw,style){
+  const cb=world.cb, f=aimFrame(yaw,elev), miscue=Math.hypot(a,b)>MISCUE;
+  const r=contactPoint(f,a,b), rxd=new V3().crossVectors(r,f.d);
+  const Mc=style==='cut'?0.42:0.6, e=style==='cut'?0.7:0.75;
+  let J=(1+e)*V/(1/Mc+1/MB+rxd.lengthSq()/I);
+  if(miscue)J*=0.3;
+  const Jv=f.d.clone().multiplyScalar(J);
+  cb.v.copy(Jv).multiplyScalar(1/MB); cb.v.y=0;
+  cb.w.crossVectors(r,Jv).multiplyScalar(1/I);
+  if(miscue){cb.w.multiplyScalar(0.3);cb.v.applyAxisAngle(Y,(Math.random()-.5)*0.25);}
+  else cb.v.applyAxisAngle(Y,SQUIRT*a*Math.cos(elev*D2R)); // 스쿼트: 옆 당점 반대쪽으로 살짝 밀림
+  return {J,miscue,ballSpeed:cb.v.length(),spin:cb.w.clone(),dir:cb.v.clone().normalize()};
+}
+function newShot(){return {cush:0,lastRail:-1,lastT:-1,hit:{},nhit:0,cushAt2:-1,pts:[],minD:9,info:''};}
+function cloneWorld(){const bs=balls.map(b=>({i:b.i,id:b.id,p:b.p.clone(),v:new V3(),w:new V3()}));return {balls:bs,cb:bs[RWLD.cb.i],shot:newShot(),live:false,t:0};}
+
+// ---------- 규칙 (쓰리쿠션) ----------
+function shotEvent(kind,x,pos){
+  const s=W.shot; if(!s)return;
+  if(kind==='cush'){ if(!(x===s.lastRail&&W.t-s.lastT<0.06)){s.cush++; s.pts.push({rail:x,x:pos.x,z:pos.z,t:W.t});} s.lastRail=x;s.lastT=W.t; }
+  else if(!s.hit[x]){ s.hit[x]=true; s.nhit++; s.pts.push({ball:x,x:pos.x,z:pos.z,t:W.t,c:s.cush}); if(s.nhit===2)s.cushAt2=s.cush; }
+}
+const game={mode:'practice',players:[],turn:0,over:false,target:0,clock:0,clockMax:0,aiLevel:2,lastBeep:99};
+const curP=()=>game.players[game.turn];
+function evalShot(){
+  const s=RWLD.shot; RWLD.shot=null; if(!s)return;
+  lastShot=s; drawTrail(s);
+  const p=curP(), ok=s.nhit===2&&s.cushAt2>=3;
+  if(ok){
+    p.pts++;p.run++;p.high=Math.max(p.high,p.run);
+    toast('득점!',`${game.players.length>1?p.name+' · ':''}쿠션 ${s.cushAt2}회 후 두 번째 공 · ${s.info}`);scoreFx();
+    if(!p.ai&&p.run>rec.highRun){rec.highRun=p.run;saveRec();}
+    if(game.target&&p.pts>=game.target){gameOver(p);return;}
+    startShotClock();updScore();
+    if(p.ai)aiStart();
+  }else{
+    const why=s.nhit===0?'공을 하나도 맞히지 못함':s.nhit===1?'한 공만 맞힘':`두 번째 공 전 쿠션 ${s.cushAt2}회`;
+    toast(game.players.length>1?`실패 · ${game.players[1-game.turn].name} 차례`:'실패',`${why} · ${s.info}`);
+    p.run=0; nextTurn();
+  }
+}
+function nextTurn(){if(game.players.length>1)game.turn=1-game.turn;startTurn();}
+function startTurn(){const p=curP();p.inn++;RWLD.cb=balls[p.ball];startShotClock();updScore();if(p.ai)aiStart();}
+function startShotClock(){game.clock=game.clockMax;game.lastBeep=99;}
+function gameOver(p){
+  game.over=true;updScore();finishRecords();
+  const txt=game.players.length>1?`${p.name} 승리! ${game.players.map(q=>q.name+' '+q.pts).join(' : ')}`:`목표 ${game.target}점 달성 · ${p.inn}이닝, 에버리지 ${(p.pts/p.inn).toFixed(3)}`;
+  toast('경기 종료',txt);$('result').textContent=txt;
+}
+function updScore(){
+  const el=$('score');el.innerHTML='';
+  game.players.forEach((p,i)=>{
+    const d=document.createElement('div');d.className='pl'+(i===game.turn&&game.players.length>1?' on':'');
+    const nm=document.createElement('div');nm.className='nm';const dot=document.createElement('i');dot.className='dot';dot.style.background=BCOL[p.ball];nm.append(dot,p.name);d.append(nm);
+    const cell=(v,l)=>{const c=document.createElement('div');const b=document.createElement('b');b.textContent=v;const s=document.createElement('span');s.textContent=l;c.append(b,s);d.append(c);};
+    cell(p.pts+(game.target?`/${game.target}`:''),'점수');cell(p.inn,'이닝');cell((p.pts/Math.max(1,p.inn)).toFixed(3),'에버리지');cell(`${p.run}`,`연속 · 하이런 ${p.high}`);
+    if(i===game.turn&&game.clockMax&&!game.over&&!p.ai){const c=document.createElement('div');c.className='clock';c.id='clk';d.append(c);}
+    el.append(d);
+  });
+}
+let toastT=0;
+function toast(t,sub){const el=$('toast');el.textContent=t;if(sub){const s=document.createElement('small');s.textContent=sub;el.appendChild(s);}el.style.opacity=1;toastT=3.4;}
+function scoreFx(){snd('score',1);const m=new THREE.Mesh(new THREE.RingGeometry(0.03,0.045,48),new THREE.MeshBasicMaterial({color:0xf2c94c,transparent:true,side:THREE.DoubleSide,depthWrite:false}));m.rotation.x=-Math.PI/2;m.position.set(RWLD.cb.p.x,0.004,RWLD.cb.p.z);m.userData.t=0;fxG.add(m);}
+
+// ---------- 기록 ----------
+const rec={highRun:0,bestAvg:0,games:0};
+try{Object.assign(rec,JSON.parse(localStorage.getItem('carom3c-rec')||'{}'));}catch(e){}
+function saveRec(){try{localStorage.setItem('carom3c-rec',JSON.stringify(rec));}catch(e){}showRec();}
+function showRec(){$('rec').textContent=`최고 하이런 ${rec.highRun} · 최고 에버리지 ${rec.bestAvg.toFixed(3)} (5이닝 이상 경기) · 끝낸 경기 ${rec.games}회 · 이 브라우저에만 저장됩니다.`;}
+function finishRecords(){let ch=false;for(const p of game.players){if(p.ai||p.inn<5)continue;const a=p.pts/p.inn;if(a>rec.bestAvg)rec.bestAvg=a;ch=true;}if(ch){rec.games++;saveRec();}}
+
+// ---------- 설정 ----------
+const opts={guide:true,sys:false,trail:true,hands:true,sound:true,ms:1,sg:1,predV:3};
+try{Object.assign(opts,JSON.parse(localStorage.getItem('carom3c-opts')||'{}'));}catch(e){}
+showRec();
+const OPT_IDS={guide:'opt-guide',sys:'opt-sys',trail:'opt-trail',hands:'opt-hands',sound:'opt-sound',ms:'opt-ms',sg:'opt-sg'};
+function saveOpts(){try{localStorage.setItem('carom3c-opts',JSON.stringify(opts));}catch(e){}}
+for(const [k,id] of Object.entries(OPT_IDS)){const el=$(id);if(el.type==='checkbox')el.checked=opts[k];else el.value=opts[k];el.addEventListener('input',()=>{opts[k]=el.type==='checkbox'?el.checked:+el.value;saveOpts();if(k==='trail')trailG.visible=opts.trail;});}
+const GSET=['g-mode','g-ai','g-target','g-clock','g-table'];
+try{const g=JSON.parse(localStorage.getItem('carom3c-game')||'{}');for(const id of GSET)if(g[id])$(id).value=g[id];}catch(e){}
+for(const id of GSET)$(id).addEventListener('input',()=>{const g={};for(const i of GSET)g[i]=$(i).value;try{localStorage.setItem('carom3c-game',JSON.stringify(g));}catch(e){}});
+
+// ---------- 상태 ----------
+let mode='menu'; // menu | walk | aim | place
+let started=false, topView=false, simulating=false, replay=null, lastShot=null;
+const player={x:-HX-0.75,z:0.15,y:0.75,yaw:-Math.PI/2,pitch:-0.42,crouch:false};
+const aim={yaw:-Math.PI/2,a:0,b:0,elev:0,head:0.2,anchor:new V3(),eff:0,minE:0};
+const stroke={on:false,s:0.02,samples:[],fired:false,firedT:0,lastV:0,style:''};
+const keys={};
+let undoSnap=null, recd=null, lastReplay=null, prevMode='walk';
+const camPos=new V3(-3,1.4,2.2), camLook=new V3(0,0,0);
+let blendT=0;
+const ai={state:'idle',cands:[],i:0,res:[],plan:null,t:0,s:0.02,anchor:new V3(),fired:false};
+
+// ---------- 연습 배치 ----------
+// 좌표는 테이블 반폭 대비 비율 [흰, 노랑, 빨강]; 대표적인 모양을 단순화한 배치
+const PRESETS=[
+  ['초구 배치',null],
+  ['뒤돌리기',[[-0.45,0.25],[-0.1,0.62],[0.7,-0.55]]],
+  ['옆돌리기',[[-0.55,-0.35],[-0.3,0.55],[0.55,0.6]]],
+  ['앞돌리기',[[0.35,0.05],[0.62,0.55],[-0.55,-0.5]]],
+  ['빗겨치기',[[-0.15,-0.4],[0.3,-0.2],[-0.75,0.65]]],
+  ['대회전',[[-0.8,0.45],[-0.5,0.8],[0.25,-0.35]]],
+  ['더블 쿠션',[[0.25,0.45],[0.55,-0.7],[-0.8,0.6]]],
+  ['빈쿠션 치기',[[0.5,-0.2],[0.48,0.25],[-0.7,-0.25]]],
+];
+PRESETS.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p[0];$('preset').append(o);});
+function placeFrac(arr){arr.forEach((f,i)=>{balls[i].p.set(f[0]*HX,R,f[1]*HZ);balls[i].v.set(0,0,0);balls[i].w.set(0,0,0);});syncMeshes();}
+function practiceOnly(){if(game.mode!=='practice'){toast('연습 모드에서만 가능','메뉴에서 모드를 혼자 연습으로 바꾸고 새 게임을 누르세요');return false;}if(RWLD.shot||simulating||ai.state!=='idle'){toast('공이 멈춘 뒤에 할 수 있음');return false;}return true;}
+$('b-preset').addEventListener('click',()=>{if(!practiceOnly())return;const p=PRESETS[+$('preset').value];if(p[1])placeFrac(p[1]);else setBreak();clearG(trailG);toast(p[0],'배치를 바꿨습니다');});
+$('b-save').addEventListener('click',()=>{const k=$('slot').value;try{localStorage.setItem('carom3c-slot'+k,JSON.stringify({table:tableKey,b:balls.map(b=>[b.p.x/HX,b.p.z/HZ])}));toast(`저장 칸 ${k}에 저장`);}catch(e){toast('저장할 수 없음','브라우저 저장소를 쓸 수 없습니다');}});
+$('b-load').addEventListener('click',()=>{if(!practiceOnly())return;const k=$('slot').value;let d=null;try{d=JSON.parse(localStorage.getItem('carom3c-slot'+k)||'null');}catch(e){}if(!d)return toast(`저장 칸 ${k}이 비어 있음`);placeFrac(d.b);clearG(trailG);toast(`저장 칸 ${k} 불러옴`);});
+
+function snapshot(){return {table:tableKey,balls:balls.map(b=>[b.p.x,b.p.z,...b.mesh.quaternion.toArray()]),game:JSON.parse(JSON.stringify({mode:game.mode,players:game.players,turn:game.turn,over:game.over,target:game.target,clockMax:game.clockMax,aiLevel:game.aiLevel}))};}
+function restore(s,withGame){
+  if(s.table&&s.table!==tableKey)buildTable(s.table);
+  s.balls.forEach((a,i)=>{const b=balls[i];b.p.set(a[0],R,a[1]);b.v.set(0,0,0);b.w.set(0,0,0);if(a.length>2)b.mesh.quaternion.fromArray(a.slice(2));});
+  if(withGame&&s.game){Object.assign(game,JSON.parse(JSON.stringify(s.game)));RWLD.cb=balls[curP().ball];}
+  updScore();syncMeshes();
+}
+window.claude?.hot?.snapshot?.(()=>snapshot());
+
+// ---------- 샷 ----------
+function fire(V,style,p){ // p: {a,b,eff,yaw}
+  if(game.mode==='practice')undoSnap=snapshot();
+  clearG(trailG);clearG(sysG);sysKey='';$('anal').style.display='none';analT=0;
+  RWLD.shot=newShot(); RWLD.t=0;
+  const res=strike(RWLD,V,p.a,p.b,p.eff,p.yaw,style);
+  const pos=p.b>0.15?'상단':p.b<-0.15?'하단':'중단', side=p.a>0.12?'우회전':p.a<-0.12?'좌회전':'무회전';
+  RWLD.shot.info=`${res.miscue?'미스큐 · ':''}${style==='cut'?'끊어치기':'밀어주는 스트로크'} · ${pos} ${side} · 큐 ${V.toFixed(1)}m/s → 공 ${res.ballSpeed.toFixed(1)}m/s${p.eff>3?` · 기울기 ${p.eff.toFixed(0)}°`:''}`;
+  RWLD.shot.res={V,style,p:{...p},ball:res.ballSpeed,spin:res.spin,dir:res.dir,cb:RWLD.cb.i};
+  if(res.miscue)toast('미스큐!','당점이 너무 바깥쪽입니다');
+  snd('cue',V/5);
+  simulating=true;
+  recd={start:snapshot(),frames:[]};
+}
+function endSim(){simulating=false;for(const b of balls){b.v.set(0,0,0);b.w.set(0,0,0);}if(recd){recd.end=snapshot();lastReplay=recd;recd=null;}evalShot();}
+
+// ---------- 궤적·분석 ----------
+let analT=0;
+function drawTrail(s){
+  clearG(trailG);trailG.visible=opts.trail;
+  if(lastReplay){const fr=lastReplay.frames;for(let k=0;k<3;k++){const pts=[new V3(lastReplay.start.balls[k][0],0.004,lastReplay.start.balls[k][1])];for(let i=0;i<fr.length;i+=2)pts.push(new V3(fr[i].b[k][0],0.004,fr[i].b[k][1]));if(fr.length)pts.push(new V3(fr[fr.length-1].b[k][0],0.004,fr[fr.length-1].b[k][1]));if(pts.length>2)trailG.add(polyline(pts,BCOL[k],k===s.res.cb?0.95:0.6));}}
+  let n=0;const lines=[];
+  for(const q of s.pts){if(q.rail!==undefined){n++;marker(trailG,q.x,q.z,0xffffff,`${n}: ${railLabel(q.rail,q.x,q.z)}`);lines.push(`${n}쿠션 ${railLabel(q.rail,q.x,q.z)}`);}else{marker(trailG,q.x,q.z,0xf2c94c);lines.push(`${balls.find(b=>b.id===q.ball).name} 맞힘 (쿠션 ${q.c}회 후)`);}}
+  const r=s.res, sp=r.spin, d=r.dir, side=new V3(-d.z,0,d.x);
+  // 진행 방향 기준 회전: 상하(구름 방향 +), 좌우(+ = 오른쪽 회전)
+  const top=-(sp.x*side.x+sp.z*side.z)*R/Math.max(0.01,r.ball), sw=sp.y*R/Math.max(0.01,r.ball);
+  const el=$('anal');el.innerHTML='';const h=document.createElement('h4');h.textContent='지난 샷 분석';el.append(h);
+  for(const t of [`공 출발 속도 ${r.ball.toFixed(2)} m/s (큐 ${r.V.toFixed(2)} m/s)`,`회전 Rω/v: 상하 ${top>=0?'+':''}${top.toFixed(2)}, 좌우 ${sw>=0?'+':''}${sw.toFixed(2)}`,...lines.slice(0,10),'눈금: 긴쿠션 왼쪽 끝 0 → 8, 짧은쿠션 위 끝 0 → 4 (탑뷰 기준)']){const dv=document.createElement('div');dv.textContent=t;el.append(dv);}
+  analT=10;
+}
+
+// ---------- 조준 보조 계산 ----------
+function computeMinElev(){
+  const CB=RWLD.cb, f=aimFrame(aim.yaw,0), yq=R+aim.b*R, back=f.h.clone().negate(), c=CB.p;
+  let dc=Infinity;
+  if(back.x>1e-6)dc=Math.min(dc,(HX-c.x)/back.x); if(back.x<-1e-6)dc=Math.min(dc,(-HX-c.x)/back.x);
+  if(back.z>1e-6)dc=Math.min(dc,(HZ-c.z)/back.z); if(back.z<-1e-6)dc=Math.min(dc,(-HZ-c.z)/back.z);
+  let m=Math.atan2(RAIL_TOP+0.009-yq,Math.max(0.005,dc))/D2R;
+  for(const o of balls){if(o===CB)continue;const rel=o.p.clone().sub(c),al=rel.dot(back),lat=Math.abs(rel.dot(f.right));
+    if(al>0&&lat<R+0.011)m=Math.max(m,Math.atan2(2*R+0.01-yq,Math.max(0.005,al-R))/D2R);}
+  return Math.max(0,Math.min(85,m));
+}
+function aimingNow(){return mode==='aim'&&!stroke.fired&&!simulating&&!replay;}
+function updateGuide(){
+  gLine.visible=oLine.visible=ghost.visible=false; if(!(opts.guide&&aimingNow()))return;
+  const CB=RWLD.cb, dir=aimFrame(aim.yaw,0).h.applyAxisAngle(Y,SQUIRT*aim.a*Math.cos(aim.eff*D2R)), c=CB.p;
+  let best=Infinity,hb=null,ht=Infinity;
+  for(const o of balls){if(o===CB)continue;const rel=o.p.clone().sub(c),pr=rel.dot(dir);if(pr<=0)continue;const pp=rel.lengthSq()-pr*pr;if(pp>4*R*R)continue;const t=pr-Math.sqrt(4*R*R-pp);if(t<ht){ht=t;hb=o;}}
+  for(const [dv,lim,cv] of[[dir.x,HX-R,c.x],[dir.z,HZ-R,c.z]]){if(dv>1e-6)best=Math.min(best,(lim-cv)/dv);else if(dv<-1e-6)best=Math.min(best,(-lim-cv)/dv);}
+  const ballFirst=hb&&ht<=best; best=Math.min(best,ht);
+  const end=c.clone().addScaledVector(dir,Math.max(0,best));
+  gLine.geometry.setFromPoints([c.clone(),end]);gLine.visible=true;
+  if(ballFirst){ghost.position.copy(end);ghost.visible=true;const n=hb.p.clone().sub(end).normalize();oLine.geometry.setFromPoints([hb.p.clone(),hb.p.clone().addScaledVector(n,0.35)]);oLine.visible=true;}
+}
+// 3쿠션 경로 예측: 같은 물리로 가상 샷을 돌려 수구의 쿠션 지점을 다이아몬드 눈금으로 보여 줌
+let sysKey='', sysT=0, sysText='';
+function updateSys(dt){
+  sysT-=dt;
+  if(!(opts.sys&&aimingNow())){if(sysG.children.length){clearG(sysG);sysKey='';}sysText='';return;}
+  const k=[aim.yaw.toFixed(4),aim.a.toFixed(2),aim.b.toFixed(2),aim.eff.toFixed(1),opts.predV,RWLD.cb.i].join();
+  if(k===sysKey||sysT>0)return; sysKey=k; sysT=0.08;
+  const sw=cloneWorld(), pts=[sw.cb.p.clone().setY(0.006)];W=sw;
+  try{strike(sw,opts.predV,aim.a,aim.b,aim.eff,aim.yaw,'push');let n=0;while(n<14000){for(let j=0;j<20;j++)step(1/2000);n+=20;pts.push(sw.cb.p.clone().setY(0.006));if(sw.shot.cush>=4||sw.shot.nhit>0||!isRolling(sw.cb))break;}}finally{W=RWLD;}
+  clearG(sysG);sysG.add(polyline(pts,0x8ecbff,0.85,true));
+  const parts=[];let c=0;
+  for(const q of sw.shot.pts){if(q.rail!==undefined){c++;if(c>4)break;marker(sysG,q.x,q.z,0x8ecbff,`${c}: ${railLabel(q.rail,q.x,q.z)}`);parts.push(`${c}쿠션 ${railLabel(q.rail,q.x,q.z)}`);}else{marker(sysG,q.x,q.z,0xf2c94c);parts.push(`${balls.find(b=>b.id===q.ball).name}`);break;}}
+  sysText=`경로 예측 (${opts.predV.toFixed(2)}m/s): ${parts.join(' → ')||'쿠션 없음'}`;
+}
+
+// ---------- AI ----------
+const AI_N=[0,140,380,900], AI_NOISE=[0,[0.9,0.08,0.06],[0.4,0.04,0.03],[0.12,0.02,0.015]];
+function aiStart(){if(game.over)return;ai.state='wait';ai.t=1.0;ai.res=[];ai.i=0;ai.cands=[];ai.fired=false;}
+function genCands(){
+  const cb=RWLD.cb, objs=balls.filter(b=>b!==cb), out=[];
+  const tips=[[0,0.2],[0.45,0.2],[-0.45,0.2],[0.45,-0.25],[-0.45,-0.25],[0,-0.35],[0.3,0.38],[-0.3,0.38]], sps=[2.2,3.2,4.4,5.6];
+  for(const o of objs){const dx=o.p.x-cb.p.x,dz=o.p.z-cb.p.z,L=Math.hypot(dx,dz),ux=dx/L,uz=dz/L;
+    for(let f=-0.9;f<0.95;f+=0.1){const tx=o.p.x-uz*f*2*R,tz=o.p.z+ux*f*2*R,yaw=Math.atan2(-(tx-cb.p.x),-(tz-cb.p.z));for(const [a,b] of tips)for(const V of sps)out.push({yaw,a,b,V});}}
+  for(let k=0;k<80;k++)out.push({yaw:Math.random()*Math.PI*2,a:(Math.random()-.5)*0.9,b:0.2,V:2.5+Math.random()*3});
+  for(let i=out.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[out[i],out[j]]=[out[j],out[i]];}
+  return out.slice(0,AI_N[game.aiLevel]);
+}
+function evalCand(c){
+  const sw=cloneWorld();W=sw;
+  try{strike(sw,c.V,c.a,c.b,0,c.yaw,'push');const s=sw.shot;let n=0;
+    while(n<13500){step(DT_AI);n++;if(s.nhit===2)break;if(n%40===0&&!sw.balls.some(isRolling))break;}
+    if(s.nhit===2&&s.cushAt2>=3)return 100-c.V*0.6-Math.abs(c.a)*2;
+    if(s.nhit===1&&s.cush>=3)return 40-Math.min(1.5,s.minD)*25;
+    if(s.nhit===2)return 12+s.cushAt2*4;
+    return s.cush;
+  }finally{W=RWLD;}
+}
+function aiUpdate(dt){
+  if(ai.state==='idle'||mode==='menu')return;
+  if(ai.state==='wait'){ai.t-=dt;if(ai.t<=0){ai.state='think';ai.cands=genCands();}return;}
+  if(ai.state==='think'){
+    const t0=performance.now();
+    while(ai.i<ai.cands.length&&performance.now()-t0<11){const c=ai.cands[ai.i++];ai.res.push({c,sc:evalCand(c)});}
+    if(ai.i<ai.cands.length)return;
+    ai.res.sort((x,y)=>y.sc-x.sc);
+    let pick=ai.res[0];
+    if(game.aiLevel===3){ // 작은 오차에도 성공하는 샷을 고름
+      let bestR=-1;for(const r of ai.res.slice(0,6)){if(r.sc<90)break;let ok=0;for(const [dy,dv] of[[0.25,1],[-0.25,1],[0,1.06],[0,0.94]])if(evalCand({...r.c,yaw:r.c.yaw+dy*D2R,V:r.c.V*dv})>=90)ok++;if(ok>bestR){bestR=ok;pick=r;}}
+    }
+    const nz=AI_NOISE[game.aiLevel],g=()=>{let u=0;for(let i=0;i<6;i++)u+=Math.random();return (u-3)/Math.sqrt(0.5);};
+    const c=pick.c;ai.plan={yaw:c.yaw+g()*nz[0]*D2R,V:c.V*(1+g()*nz[1]),a:c.a+g()*nz[2],b:c.b+g()*nz[2],eff:0,expect:pick.sc};
+    ai.anchor.copy(RWLD.cb.p);ai.state='shoot';ai.t=0;ai.s=0.02;
+    return;
+  }
+  if(ai.state==='shoot'){
+    ai.t+=dt;const T=ai.t;
+    ai.s=T<0.5?0.02:T<1.1?0.02+(T-0.5)/0.6*0.16:T<1.5?0.18:Math.max(-0.08,0.18-(T-1.5)*1.4);
+    if(T>=1.5&&ai.s<=0&&!ai.fired){ai.fired=true;fire(Math.min(9,ai.plan.V),'push',ai.plan);}
+    if(T>2.1){ai.state='idle';ai.fired=false;}
+  }
+}
+
+// ---------- 입력 ----------
+let locked=false;
+function startPlay(){
+  audioInit();
+  if(!started){started=true;camPos.set(player.x,player.y,player.z);}
+  $('menu').classList.add('hide');
+  if(mode==='menu')mode=prevMode||'walk';
+  try{const p=canvas.requestPointerLock();if(p&&p.catch)p.catch(()=>{});}catch(e){}
+}
+$('play').addEventListener('click',startPlay);
+canvas.addEventListener('click',()=>{if(!locked&&mode!=='menu')startPlay();});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===canvas;if(!locked){stroke.on=false;tipDrag=false;drag=null;openMenu();}});
+function openMenu(){if(mode==='aim'&&!stroke.fired)stroke.s=0.02;$('play').textContent=started?'계속하기':'시작하기';$('menu').classList.remove('hide');if(mode!=='menu')prevMode=mode;mode='menu';}
+$('b-replay').addEventListener('click',()=>{startReplay();startPlay();});
+$('b-undo').addEventListener('click',()=>{doUndo();});
+$('b-new').addEventListener('click',()=>{newGame();startPlay();});
+function newGame(silent){
+  endSimSilently();replay=null;ai.state='idle';
+  const md=$('g-mode').value, tk=$('g-table').value;
+  if(tk!==tableKey)buildTable(tk);
+  Object.assign(game,{mode:md,turn:0,over:false,target:+$('g-target').value,clockMax:+$('g-clock').value,aiLevel:+$('g-ai').value});
+  const P=(name,ball,isAI)=>({name,ball,pts:0,inn:0,run:0,high:0,ai:!!isAI});
+  game.players=md==='practice'?[P('연습',0)]:md==='pvp'?[P('플레이어 1',0),P('플레이어 2',1)]:[P('나',0),P(['','AI 쉬움','AI 보통','AI 어려움'][game.aiLevel],1,true)];
+  setBreak();clearG(trailG);clearG(sysG);$('anal').style.display='none';analT=0;undoSnap=null;lastReplay=null;lastShot=null;$('result').textContent='';
+  prevMode='walk';if(mode!=='menu')mode='walk';topView=false;player.x=-HX-0.75;player.z=0.15;player.y=0.75;player.yaw=-Math.PI/2;player.pitch=-0.42;stroke.fired=false;
+  startTurn();
+  if(!silent)toast('새 게임',`${TABLES[tableKey].name} · ${{practice:'혼자 연습',pvp:'2인 대전',ai:'AI 대전'}[md]}${game.target?` · ${game.target}점`:''}`);
+}
+function endSimSilently(){simulating=false;RWLD.shot=null;recd=null;for(const b of balls){b.v.set(0,0,0);b.w.set(0,0,0);}}
+function doUndo(){if(game.mode!=='practice')return toast('되돌리기는 연습 모드에서만');if(!undoSnap)return toast('되돌릴 샷이 없음');endSimSilently();replay=null;restore(undoSnap,true);undoSnap=null;clearG(trailG);toast('샷 되돌림');}
+function startReplay(){if(!lastReplay)return toast('리플레이할 샷이 없음');if(simulating)return;replay={t:0,data:lastReplay};}
+
+// 공 배치 모드 (탑뷰 + 가상 커서)
+const pcur={x:0,y:0}; let drag=null;
+const ray=new THREE.Raycaster(), plane=new THREE.Plane(Y,-R);
+function cursorTable(){ray.setFromCamera(new THREE.Vector2(pcur.x/innerWidth*2-1,-(pcur.y/innerHeight)*2+1),camera);const p=new V3();return ray.ray.intersectPlane(plane,p)?p:null;}
+function enterPlace(){if(!practiceOnly())return;mode='place';blendT=0.45;pcur.x=innerWidth/2;pcur.y=innerHeight/2;toast('공 배치','공을 끌어서 옮기세요 · B로 끝내기');}
+
+let tipDrag=false;
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('mousedown',e=>{
+  if(mode==='menu')return;
+  if(mode==='place'&&e.button===0){const p=cursorTable();if(p){let best=null,bd=3*R;for(const b of balls){const d=Math.hypot(b.p.x-p.x,b.p.z-p.z);if(d<bd){bd=d;best=b;}}drag=best;}return;}
+  if(e.button===0&&mode==='aim'&&!simulating&&!replay&&!stroke.fired){stroke.on=true;stroke.s=0.02;stroke.samples=[{t:performance.now(),s:0.02}];}
+  if(e.button===2&&mode==='aim')tipDrag=true;
+});
+document.addEventListener('mouseup',e=>{
+  if(e.button===0){drag=null;if(stroke.fired){stroke.on=false;}else if(stroke.on){stroke.on=false;stroke.s=0.02;}}
+  if(e.button===2)tipDrag=false;
+});
+function strokeSpeed(){const sm=stroke.samples,l=sm[sm.length-1];let j=sm.length-2;while(j>0&&l.t-sm[j].t<35)j--;return (sm[j].s-l.s)/Math.max(4,l.t-sm[j].t)*1000;}
+document.addEventListener('mousemove',e=>{
+  if(mode==='menu'||!started)return;
+  const dx=e.movementX||0, dy=e.movementY||0, ms=opts.ms*0.0022;
+  if(mode==='place'){
+    pcur.x=Math.max(0,Math.min(innerWidth,pcur.x+dx*opts.ms));pcur.y=Math.max(0,Math.min(innerHeight,pcur.y+dy*opts.ms));
+    if(drag){const p=cursorTable();if(p){p.x=Math.max(-HX+R,Math.min(HX-R,p.x));p.z=Math.max(-HZ+R,Math.min(HZ-R,p.z));
+      if(balls.every(o=>o===drag||Math.hypot(o.p.x-p.x,o.p.z-p.z)>=2*R+0.001)){drag.p.set(p.x,R,p.z);syncMeshes();}}}
+    return;
+  }
+  if(replay||mode==='walk'){player.yaw-=dx*ms;player.pitch=Math.max(-1.45,Math.min(1.3,player.pitch-dy*ms));return;}
+  if(mode!=='aim')return;
+  if(stroke.on){ // 스트로크: 몸쪽(아래) = 당기기, 앞(위) = 밀기
+    const k=0.0009*opts.sg, now=performance.now();
+    stroke.s=Math.min(0.32,stroke.s+dy*k);
+    stroke.samples.push({t:now,s:stroke.s}); while(stroke.samples.length>2&&now-stroke.samples[0].t>220)stroke.samples.shift();
+    if(!stroke.fired&&stroke.s<=0){
+      const sm=stroke.samples, vImp=strokeSpeed();
+      let peak=0; for(let i=1;i<sm.length;i++){let q=i-1;while(q>0&&sm[i].t-sm[q].t<25)q--;const v=(sm[q].s-sm[i].s)/Math.max(4,sm[i].t-sm[q].t)*1000;if(v>peak)peak=v;}
+      if(vImp<0.08){stroke.s=0.001;return;}
+      const V=Math.min(10,vImp), style=vImp<0.78*peak?'cut':'push';
+      stroke.fired=true;stroke.firedT=0;stroke.lastV=V;stroke.style=style;
+      fire(V,style,{a:aim.a,b:aim.b,eff:aim.eff,yaw:aim.yaw});
+    }
+    if(stroke.fired)stroke.s=Math.max(-0.25,stroke.s);
+    return;
+  }
+  if(stroke.fired)return;
+  if(tipDrag){aim.a+=dx*0.004;aim.b-=dy*0.004;clampTip();return;}
+  aim.yaw-=dx*ms*(keys.ShiftLeft||keys.ShiftRight?0.08:0.45);
+});
+document.addEventListener('wheel',e=>{if(mode==='aim'&&!stroke.fired){aim.elev=Math.max(0,Math.min(80,aim.elev+(e.deltaY<0?2.5:-2.5)));}},{passive:true});
+function clampTip(){const r=Math.hypot(aim.a,aim.b),mx=0.75;if(r>mx){aim.a*=mx/r;aim.b*=mx/r;}}
+document.addEventListener('keydown',e=>{
+  keys[e.code]=true; if(mode==='menu')return;
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code))e.preventDefault();
+  if(e.repeat&&!e.code.startsWith('Arrow')&&!e.code.startsWith('Bracket'))return;
+  if(mode==='place'){if(e.code==='KeyB'||e.code==='Space'){mode='walk';drag=null;blendT=0.45;}return;}
+  switch(e.code){
+    case 'Space':
+      if(replay)break;
+      if(mode==='aim'&&!stroke.fired){toWalk();break;}
+      if(mode==='walk'){
+        if(game.over){toast('경기 종료','메뉴(Esc)에서 새 게임을 시작하세요');break;}
+        if(simulating||ai.state!=='idle'||curP().ai){toast(curP().ai?'AI 차례입니다':'공이 멈춘 뒤에 자세를 잡으세요');break;}
+        const CB=RWLD.cb, dist=Math.hypot(player.x-CB.p.x,player.z-CB.p.z);
+        if(dist>2.4){toast('수구에 더 가까이 가세요',`${CB.name}까지 ${dist.toFixed(1)}m`);break;}
+        mode='aim';aim.yaw=player.yaw;aim.anchor.copy(CB.p);stroke.fired=false;stroke.s=0.02;blendT=0.45;$('anal').style.display='none';analT=0;
+      }
+      break;
+    case 'KeyT':topView=!topView;blendT=0.45;break;
+    case 'KeyG':opts.guide=!opts.guide;$('opt-guide').checked=opts.guide;saveOpts();toast(opts.guide?'예상선 켬':'예상선 끔');break;
+    case 'KeyN':opts.sys=!opts.sys;$('opt-sys').checked=opts.sys;saveOpts();toast(opts.sys?'경로 예측 켬':'경로 예측 끔',opts.sys?'[ ] 키로 예측 속도 조절':'');break;
+    case 'KeyK':opts.trail=!opts.trail;$('opt-trail').checked=opts.trail;trailG.visible=opts.trail;saveOpts();if(opts.trail&&lastShot)analT=10;toast(opts.trail?'궤적 표시':'궤적 숨김');break;
+    case 'BracketLeft':opts.predV=Math.max(0.5,+(opts.predV-0.25).toFixed(2));saveOpts();break;
+    case 'BracketRight':opts.predV=Math.min(9,+(opts.predV+0.25).toFixed(2));saveOpts();break;
+    case 'KeyP':if(replay){replay=null;restore(lastReplay.end);}else startReplay();break;
+    case 'KeyU':doUndo();break;
+    case 'KeyB':if(mode==='walk')enterPlace();break;
+    case 'KeyC':player.crouch=!player.crouch;break;
+    case 'KeyX':aim.a=aim.b=0;break;
+  }
+});
+document.addEventListener('keyup',e=>{keys[e.code]=false;});
+function toWalk(){mode='walk';const p=camera.position;player.x=p.x;player.z=p.z;player.y=p.y;const f=camLook.clone().sub(p).normalize();player.yaw=Math.atan2(-f.x,-f.z);player.pitch=Math.asin(Math.max(-1,Math.min(1,f.y)));stroke.on=false;stroke.fired=false;blendT=0;}
+
+// ---------- 큐·손 그리기 ----------
+function placeCue(cs){
+  cue.visible=!!cs;bridge.visible=grip.visible=!!cs&&opts.hands;
+  if(!cs)return;
+  const f=aimFrame(cs.yaw,cs.eff), Q=contactPoint(f,cs.a,cs.b).add(cs.anchor);
+  cue.position.copy(Q).addScaledVector(f.d,-cs.s);
+  cue.quaternion.setFromUnitVectors(new V3(0,0,1),f.d);
+  if(opts.hands){
+    const rest=Q.clone().addScaledVector(f.d,-0.24), yaw=Math.atan2(f.h.x,f.h.z);
+    bridge.position.set(rest.x,Math.max(0,rest.y-0.034),rest.z);bridge.rotation.set(0,yaw,0);
+    grip.position.copy(Q).addScaledVector(f.d,-cs.s-1.1);grip.rotation.set(0,yaw,0);
+  }
+}
+function cueState(){
+  if(ai.state==='shoot'&&ai.plan)return {anchor:ai.anchor,yaw:ai.plan.yaw,eff:0,a:ai.plan.a,b:ai.plan.b,s:ai.s};
+  if(mode==='aim'&&!replay&&(!stroke.fired||stroke.firedT<0.9))return {anchor:aim.anchor,yaw:aim.yaw,eff:aim.eff,a:aim.a,b:aim.b,s:stroke.on||stroke.fired?stroke.s:0.02};
+  if(mode==='menu'&&prevMode==='aim'&&!stroke.fired)return {anchor:aim.anchor,yaw:aim.yaw,eff:aim.eff,a:aim.a,b:aim.b,s:0.02};
+  return null;
+}
+
+// ---------- 루프 ----------
+let last=performance.now(), acc=0, orbit=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  const TX=OX+RW+0.32, TZ=OZ+RW+0.32;
+  if(mode==='walk'&&!replay){
+    const f=new V3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)), r=new V3(-f.z,0,f.x);
+    const mv=new V3(); if(keys.KeyW)mv.add(f); if(keys.KeyS)mv.sub(f); if(keys.KeyD)mv.add(r); if(keys.KeyA)mv.sub(r);
+    const moving=mv.lengthSq()>0;
+    if(moving){mv.normalize().multiplyScalar((keys.ShiftLeft?2.4:1.3)*dt);player.x+=mv.x;player.z+=mv.z;}
+    if(moving||player.crouch||player.y>0.4){const ty=player.crouch?0.32:0.75;player.y+=(ty-player.y)*(1-Math.exp(-dt*6));}
+    if(moving&&Math.abs(player.x)<TX&&Math.abs(player.z)<TZ){const px=TX-Math.abs(player.x),pz=TZ-Math.abs(player.z),k=1-Math.exp(-dt*12);if(px<pz)player.x+=Math.sign(player.x||1)*px*k;else player.z+=Math.sign(player.z||1)*pz*k;}
+    player.x=Math.max(-5.6,Math.min(5.6,player.x));player.z=Math.max(-4.6,Math.min(4.6,player.z));
+  }
+  if(mode==='aim'&&!stroke.fired){
+    const ar=0.9*dt; if(keys.ArrowLeft)aim.a-=ar;if(keys.ArrowRight)aim.a+=ar;if(keys.ArrowUp)aim.b+=ar;if(keys.ArrowDown)aim.b-=ar;clampTip();
+    if(keys.KeyQ)aim.head=Math.min(0.6,aim.head+0.3*dt); if(keys.KeyE)aim.head=Math.max(0.07,aim.head-0.3*dt);
+    aim.minE=computeMinElev(); aim.eff=Math.max(aim.elev,aim.minE);
+  }
+  // 샷 시계
+  const cp=curP();
+  if(game.clockMax&&cp&&!cp.ai&&!simulating&&!game.over&&mode!=='menu'&&mode!=='place'&&!replay&&!stroke.fired){
+    game.clock-=dt;const s=Math.ceil(game.clock);if(s<=5&&s>0&&s<game.lastBeep){game.lastBeep=s;snd('beep');}
+    if(game.clock<=0){toast('시간 초과',game.players.length>1?'상대 차례로 넘어갑니다':'이닝이 끝났습니다');cp.run=0;if(mode==='aim')toWalk();nextTurn();}
+  }
+  const clk=$('clk');if(clk){const s=Math.max(0,Math.ceil(game.clock));clk.textContent=simulating?'':s+'초';clk.className='clock'+(s<=10?' low':'');}
+  aiUpdate(dt);
+  // 물리
+  if(simulating&&!replay){
+    acc+=dt; let n=0; while(acc>=DT&&n<400){step(DT);acc-=DT;n++;}
+    syncMeshes();
+    if(recd)recd.frames.push({t:RWLD.t,b:balls.map(b=>[b.p.x,b.p.z,...b.mesh.quaternion.toArray()])});
+    if(!balls.some(isRolling))endSim();
+  }else acc=0;
+  if(rollG&&ac){let sp=0;if(simulating)for(const b of balls)sp+=Math.hypot(b.v.x,b.v.z);rollG.gain.setTargetAtTime(opts.sound?Math.min(0.22,sp*0.05):0,ac.currentTime,0.06);}
+  if(stroke.fired){stroke.firedT+=dt;if(stroke.firedT>0.9&&!stroke.on&&mode==='aim')toWalk();}
+  // 리플레이
+  if(replay){
+    replay.t+=dt*(keys.ShiftLeft?0.3:1); const fr=replay.data.frames;
+    let i=0; while(i<fr.length-1&&fr[i+1].t<replay.t)i++;
+    const F=fr[i]||{b:replay.data.start.balls}; F.b.forEach((a,k)=>{balls[k].mesh.position.set(a[0],R,a[1]);balls[k].mesh.quaternion.fromArray(a.slice(2));});
+    if(!fr.length||replay.t>fr[fr.length-1].t+0.8){replay=null;restore(lastReplay.end);}
+  }
+  placeCue(cueState());
+  updateGuide(); updateSys(dt);
+  for(const m of [...fxG.children]){m.userData.t+=dt;const t=m.userData.t;m.scale.setScalar(1+t*9);m.material.opacity=Math.max(0,1-t/0.9);if(t>0.9){fxG.remove(m);m.geometry.dispose();m.material.dispose();}}
+  // 카메라
+  const dPos=new V3(), dLook=new V3(), view=topView||mode==='place'||(mode==='menu'&&prevMode==='place');
+  if(!started){orbit+=dt*0.06;dPos.set(Math.cos(orbit)*3.2,1.25,Math.sin(orbit)*2.4);dLook.set(0,-0.1,0);}
+  else if(view){const asp=innerWidth/innerHeight,h=Math.max(HZ+0.34,(HX+0.34)/asp)/Math.tan(31*D2R);dPos.set(0,h,0.0001);dLook.set(0,0,0);}
+  else if(mode==='aim'||(mode==='menu'&&prevMode==='aim')){const f=aimFrame(aim.yaw,0);dPos.copy(aim.anchor).addScaledVector(f.h,-0.42).add(new V3(0,aim.head,0));dLook.copy(aim.anchor).addScaledVector(f.h,1.1).setY(0);}
+  else{dPos.set(player.x,player.y,player.z);dLook.set(player.x-Math.sin(player.yaw)*Math.cos(player.pitch),player.y+Math.sin(player.pitch),player.z-Math.cos(player.yaw)*Math.cos(player.pitch));}
+  if(blendT>0||!started){blendT-=dt;const k=1-Math.exp(-dt*(started?9:3));camPos.lerp(dPos,k);camLook.lerp(dLook,k);}else{camPos.copy(dPos);camLook.copy(dLook);}
+  lamp.visible=glow.visible=!(view&&started);
+  camera.position.copy(camPos);
+  if(view&&started)camera.up.set(0,0,-1);else camera.up.set(0,1,0);
+  camera.lookAt(camLook);
+  hud(dt);
+  renderer.render(scene,camera);
+}
+
+// ---------- HUD ----------
+const tipc=$('tipc').getContext('2d');
+let hintKey='';
+function hud(dt){
+  if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0;}
+  if(analT>0)analT-=dt;
+  $('anal').style.display=analT>0&&opts.trail&&lastShot&&(mode==='walk'||mode==='place')?'block':'none';
+  const showTip=mode==='aim'||(mode==='menu'&&prevMode==='aim');
+  $('tipbox').style.display=showTip?'flex':'none';
+  $('cross').style.display=mode==='walk'&&!topView?'block':'none';
+  const pc=$('pcur');pc.style.display=mode==='place'?'block':'none';if(mode==='place'){pc.style.left=pcur.x+'px';pc.style.top=pcur.y+'px';}
+  if(showTip){
+    const g=tipc,Wd=240,c=Wd/2,rr=100;g.clearRect(0,0,Wd,Wd);
+    g.fillStyle=RWLD.cb.col;g.beginPath();g.arc(c,c,rr,0,7);g.fill();
+    g.fillStyle='rgba(255,90,80,.25)';g.beginPath();g.arc(c,c,rr*0.75,0,7);g.arc(c,c,rr*MISCUE,0,7,true);g.fill();
+    g.strokeStyle='rgba(0,0,0,.25)';g.lineWidth=2;g.beginPath();g.moveTo(c-rr,c);g.lineTo(c+rr,c);g.moveTo(c,c-rr);g.lineTo(c,c+rr);g.stroke();
+    for(const q of[0.2,0.4]){g.beginPath();g.arc(c,c,rr*q,0,7);g.stroke();}
+    const mis=Math.hypot(aim.a,aim.b)>MISCUE;
+    g.fillStyle=mis?'#e53935':'#1f5fb4';g.beginPath();g.arc(c+aim.a*rr,c-aim.b*rr,13,0,7);g.fill();
+    const vert=aim.b>0.05?`상단 ${(aim.b*100).toFixed(0)}%`:aim.b<-0.05?`하단 ${(-aim.b*100).toFixed(0)}%`:'중단';
+    const side=aim.a>0.05?`우 ${(aim.a*100).toFixed(0)}%`:aim.a<-0.05?`좌 ${(-aim.a*100).toFixed(0)}%`:'중앙';
+    const sp=stroke.on&&!stroke.fired&&stroke.samples.length>1?Math.max(0,strokeSpeed()):stroke.fired?stroke.lastV:0;
+    const lines=[`당점: ${vert} · ${side}${mis?' <b style="color:#ff6b5e">미스큐 위험</b>':''}`,`큐 기울기: ${aim.eff.toFixed(1)}°${aim.minE>aim.elev+0.1?' <span style="color:#f2c94c">(레일/공 때문에 들림)</span>':''}`,`큐 끝 속도: ${sp.toFixed(2)} m/s`,stroke.fired?`판정: ${stroke.style==='cut'?'끊어치기':'밀어주는 스트로크'}`:`뒤로 당김: ${(Math.max(0,stroke.on?stroke.s:0)*100).toFixed(0)} cm`];
+    if(sysText)lines.push(`<span style="color:#8ecbff">${sysText}</span>`);
+    $('tipinfo').innerHTML=lines.join('<br>')+'<div id="meter"><i style="width:'+Math.min(100,sp*12)+'%"></i></div>';
+  }
+  const lv=$('live'), sh=RWLD.shot, p=curP();
+  if(sh){lv.style.display='block';const ob=balls.filter(b=>b!==RWLD.cb);lv.innerHTML=`쿠션 <b>${sh.cush}</b><br>`+ob.map(b=>`<span class="${sh.hit[b.id]?'ok':''}">${b.name} ${sh.hit[b.id]?'✓':'○'}</span>`).join(' · ');}
+  else if(replay){lv.style.display='block';lv.textContent='리플레이 중 · Shift 느리게 · P 종료';}
+  else if(ai.state==='wait'||ai.state==='think'){lv.style.display='block';lv.textContent=`${p.name} 생각 중… ${ai.cands.length?Math.round(ai.i/ai.cands.length*100):0}%`;}
+  else if(ai.state==='shoot'){lv.style.display='block';lv.textContent=`${p.name} 샷 준비`;}
+  else if(game.over){lv.style.display='block';lv.textContent='경기 종료 · Esc → 새 게임';}
+  else if(p&&game.players.length>1){lv.style.display='block';lv.textContent=`${p.name} 차례 · 수구: ${RWLD.cb.name}`;}
+  else lv.style.display='none';
+  const hk=mode+topView+simulating+(stroke.on?1:0)+game.mode;
+  if(hk!==hintKey){hintKey=hk;const H={walk:'<kbd>WASD</kbd> 이동 · <kbd>C</kbd> 숙이기 · <kbd>Space</kbd> 자세 잡기 · <kbd>T</kbd> 탑뷰 · <kbd>K</kbd> 궤적 · <kbd>P</kbd> 리플레이'+(game.mode==='practice'?' · <kbd>B</kbd> 배치 · <kbd>U</kbd> 되돌리기':''),aim:stroke.on?'마우스를 몸쪽으로 당겼다가 앞으로 미세요 · 버튼을 떼면 취소':'마우스 조준(<kbd>Shift</kbd> 미세) · 우클릭 드래그/방향키 당점 · 휠 기울기 · 왼쪽 버튼 누른 채 스트로크 · <kbd>N</kbd> 경로 예측 <kbd>[</kbd><kbd>]</kbd> 속도 · <kbd>Space</kbd> 일어서기',place:'공을 왼쪽 버튼으로 끌어 옮기기 · <kbd>B</kbd> 끝내기',menu:''};$('hint').innerHTML=H[mode]||'';$('hint').style.display=mode==='menu'?'none':'block';}
+}
+
+function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();}
+addEventListener('resize',resize);resize();
+
+// ---------- 시작 ----------
+function boot(data){
+  setBreak();
+  let ok=false;
+  if(data&&data.balls&&data.game&&data.game.players&&data.game.players.length){try{restore(data,true);ok=true;}catch(e){}}
+  if(!ok)newGame(true);
+  else if(curP().ai)aiStart();
+  requestAnimationFrame(frame);
+}
+if(matchMedia('(pointer:coarse)').matches&&!matchMedia('(pointer:fine)').matches)$('note').textContent='이 게임은 마우스와 키보드가 있는 컴퓨터에서 플레이해야 합니다.';
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+
+// 테스트·디버그용
+window.carom={balls,game,aim,ai,opts,DT,R,get HX(){return HX;},get HZ(){return HZ;},step,cloneWorld,evalCand,newGame,RWLD,
+  setW(w){W=w;},fireTest(V,a,b,elev,yaw,style){fire(V,style||'push',{a,b,eff:elev,yaw});},
+  run(sec){let t=0;while(t<sec&&balls.some(isRolling)){step(DT);t+=DT;}syncMeshes();if(simulating&&!balls.some(isRolling))endSim();return t;},get shot(){return RWLD.shot;},get mode(){return mode;}};
+}
+</script>
+</body>
+</html>
